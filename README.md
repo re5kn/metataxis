@@ -16,8 +16,9 @@ x は音の並び方、φ は制約が量るもの、λ は制約の強さ、μ 
 | --- | --- | --- |
 | 1 土台 | [六つの手法の導出と『GENDY3』](docs/derivations.md) | 六つとも式から出る。『GENDY3』は、歩みの道筋としてなら式に乗る |
 | 2 相 | [溶ける音階](docs/melting.md) | 声部が一人ずつなら変わり目のない溶け方、引き合うなら突然の溶け方になる。聞き比べは1人が15組中14組を正しく並べ、基準を満たした |
+| 3 変容 | [音階から別の音階へ移る道](docs/passages.md) | 両端だけを決めた道は、すぐ溶け、最後に急に固まる。聞き比べと『ボレロ』の緊張はこれから |
 
-変容、階層、戦略、統合の四段は、まだ着手していません。
+階層、戦略、統合の三段は、まだ着手していません。
 
 ## 動かし方
 
@@ -25,6 +26,7 @@ x は音の並び方、φ は制約が量るもの、λ は制約の強さ、μ 
 pip install -e ".[test]"
 python -m metataxis check        # 第1段の数値を表示
 python -m metataxis melt out     # 第2段の音（WAV）を out/ に書き出す
+python -m metataxis passage out  # 第3段の音を out/ に書き出す
 pytest
 ```
 
@@ -34,4 +36,6 @@ pytest
 - `methods.py`：六つの手法
 - `gendy.py`：『GENDY3』の折れ点の歩き方
 - `sieve.py`：ふるい
-- `melt.py`、`synth.py`：溶ける音階の計算と音
+- `melt.py`：溶ける音階
+- `passage.py`：音階から別の音階へ移る道
+- `synth.py`：音の列を WAV にする
