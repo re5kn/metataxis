@@ -20,8 +20,9 @@ x は音の並び方、φ は制約が量るもの、λ は制約の強さ、μ 
 | 4 階層 | [粒の結びつき](docs/grains.md) | 粒はまったく同じで、並べ方だけが違う雲ができた。1人の聞き比べでは12問中10問正解で、違いは聞き分けられた |
 | 4 階層 | [場面の並べ方](docs/scenes.md) | 1人の聞き比べでは15組中10組で、強さの順に並べられず、五つ目の賭けはこの設定では外れ |
 | 5 戦略 | [指揮者のいない合奏](docs/ensemble.md) | 強さを変えず、聞く範囲を広げるだけで、46人の拍がそろう |
+| 6 統合 | [『Syntaxis』](docs/syntaxis.md) | 六つの部門をすべて使った3分12秒の曲。出来を耳で決めるのはこれから |
 
-最後の統合の段は、まだ着手していません。
+『ボレロ』で緊張の定義を試す仕事（二つ目の賭け）が残っています。
 
 ## 動かし方
 
@@ -33,6 +34,7 @@ python -m metataxis passage out  # 第3段の音を out/ に書き出す
 python -m metataxis grains out   # 第4段の音（粒）を out/ に書き出す
 python -m metataxis scenes out   # 第4段の音（場面）を out/ に書き出す
 python -m metataxis ensemble out # 第5段の音を out/ に書き出す
+python -m metataxis syntaxis out # 第6段の曲を out/ に書き出す
 pytest
 ```
 
@@ -47,4 +49,5 @@ pytest
 - `grains.py`：粒の結びつき
 - `scenes.py`：場面の並べ方
 - `ensemble.py`：指揮者のいない合奏
+- `syntaxis.py`：一曲『Syntaxis』
 - `synth.py`：音の列を WAV にする

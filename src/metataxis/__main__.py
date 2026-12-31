@@ -3,7 +3,8 @@ python -m metataxis melt [out]     溶ける音階の音と、描画用のデー
 python -m metataxis passage [out]  音階から別の音階へ移る四つの道の音とデータを書き出す
 python -m metataxis grains [out]   粒の結びつきの聞き比べ（12問）の音とデータを書き出す
 python -m metataxis scenes [out]   場面の並べ方だけが違う六つの曲とデータを書き出す
-python -m metataxis ensemble [out] 指揮者のいない合奏の音とデータを書き出す"""
+python -m metataxis ensemble [out] 指揮者のいない合奏の音とデータを書き出す
+python -m metataxis syntaxis [out] 一曲『Syntaxis』の音とデータを書き出す"""
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import ensemble, gendy, grains, melt, methods, passage, scenes, synth
+from . import ensemble, gendy, grains, melt, methods, passage, scenes, syntaxis, synth
 from .law import fit
 
 
@@ -176,6 +177,27 @@ def make_ensemble(out):
         print(name, len(d["taps"]), d["together"][::8])
 
 
+def make_syntaxis(out):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    notes, paths, x = syntaxis.compose()
+    rows = syntaxis.grain_layer()
+    synth.save(out / "syntaxis.wav", syntaxis.render(notes, rows))
+    off = np.minimum(syntaxis.distance(notes[:, 2], syntaxis.FIRST), syntaxis.distance(notes[:, 2], syntaxis.LAST))
+    every = round(.5 / ensemble.STEP)
+    data = {
+        # 音：時刻（1/100秒）、音高（1/10半音）、大きさ（1/10）、外れ（セント）
+        "notes": np.column_stack([notes[:, 0] * 100, notes[:, 2] * 10, notes[:, 3] * 10, off * 100]).round().astype(int).ravel().tolist(),
+        # 粒：時刻（1/100秒）、音高（1/10半音）、大きさ（1/10）
+        "grains": (rows * [100, 10, 10]).round().astype(int).ravel().tolist(),
+        "together": ensemble.together(x)[::every].round(2).tolist(),
+        "off": np.minimum(syntaxis.distance(paths, syntaxis.FIRST), syntaxis.distance(paths, syntaxis.LAST)).mean(1)[::5].round(3).tolist(),
+        "link": [round(float(syntaxis.curve("link", t)), 3) for t in np.arange(0, syntaxis.SECONDS, .5)],
+        "reach": syntaxis.REACH}
+    (out / "syntaxis.json").write_text(json.dumps(data, separators=(",", ":")))
+    print(len(notes), "音", len(rows), "粒")
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args[:1] == ["check"]:
@@ -190,5 +212,7 @@ if __name__ == "__main__":
         make_scenes(args[1] if len(args) > 1 else "out")
     elif args[:1] == ["ensemble"]:
         make_ensemble(args[1] if len(args) > 1 else "out")
+    elif args[:1] == ["syntaxis"]:
+        make_syntaxis(args[1] if len(args) > 1 else "out")
     else:
         print(__doc__)
