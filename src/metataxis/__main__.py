@@ -1,5 +1,6 @@
 """python -m metataxis check          六つの手法と GENDY3 の数値を表示する
-python -m metataxis melt [out]     溶ける音階の音と、描画用のデータを書き出す"""
+python -m metataxis melt [out]     溶ける音階の音と、描画用のデータを書き出す
+python -m metataxis passage [out]  音階から別の音階へ移る四つの道の音とデータを書き出す"""
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -7,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import gendy, melt, methods, synth
+from . import gendy, melt, methods, passage, synth
 from .law import fit
 
 
@@ -49,6 +50,14 @@ def check():
         print(f"   壁 ±{w}  自由 {abs(rate):.3f}" + (f"  端 {h[0]:.2f}  中央 {h[20]:.2f}" if w else "  歩幅が動かない"))
 
 
+def write(out, names, scores, lengths):
+    """音量をすべてそろえて書き出す。"""
+    with ProcessPoolExecutor() as pool:
+        sounds = list(pool.map(synth.render, scores, lengths))
+    for name, x in zip(names, synth.level(sounds)):
+        synth.save(out / f"{name}.wav", x)
+
+
 CLIPS = [1, 6, 14, 24, 36, None]       # 外れの平均（セント）。None は制約なし
 
 
@@ -74,12 +83,25 @@ def make(out):
         names.append(f"clip-{i}")
         scores.append(score)
         lengths.append(7)
-    with ProcessPoolExecutor() as pool:
-        sounds = list(pool.map(synth.render, scores, lengths))
-    for name, x in zip(names, synth.level(sounds)):
-        synth.save(out / f"{name}.wav", x)
+    write(out, names, scores, lengths)
     (out / "melt.json").write_text(json.dumps(data, ensure_ascii=False))
     print(json.dumps({k: data[k] for k in ("crossover", "turning", "clips")}, ensure_ascii=False, indent=1))
+
+
+TAKES = [1955, 1963, 1991]             # 聞き比べに使う三組の偶然
+
+
+def make_passages(out):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    pairs = [(name, take) for name in passage.PATHS for take in range(len(TAKES))]
+    scores = [passage.passage_score(name, TAKES[take]) for name, take in pairs]
+    write(out, [f"{name}-{take}" for name, take in pairs], scores, [passage.SECONDS] * len(pairs))
+    data = {"first": passage.FIRST.tolist(), "last": passage.LAST.tolist()}
+    for (name, take), score in zip(pairs, scores):
+        if take == 0:
+            data[name] = [[round(float(t), 3), round(float(p), 3)] for t, p, _ in score]
+    (out / "passage.json").write_text(json.dumps(data))
 
 
 if __name__ == "__main__":
@@ -88,5 +110,7 @@ if __name__ == "__main__":
         check()
     elif args[:1] == ["melt"]:
         make(args[1] if len(args) > 1 else "out")
+    elif args[:1] == ["passage"]:
+        make_passages(args[1] if len(args) > 1 else "out")
     else:
         print(__doc__)
