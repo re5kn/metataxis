@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Texis 溶けるアシッド</title>
+<meta name="claude:search" content="Texis、3分のアシッドベース曲と、鳴らしながら動かせる四本のレバー。音階、拍、くり返し、中心の音への制約の強さを変えると、303風のベースの型が固まったり溶けたりする。黄緑の地に、1小節1行で積み上がる音の図。playable acid bass, TB-303 style, probabilistic step sequencer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;900&display=swap">
+<style>
+:root{color-scheme:light;--g:#b9f227;--k:#10140a;--m:#d6006c;--w:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--g);color:var(--k);font:500 16px/1.7 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+.p{padding-inline:max(5vw,16px)}.p>*{max-width:1160px;margin-inline:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-block:20px 16px}
+header>*{margin:0!important}
+h1{font-size:clamp(38px,6.4vw,60px);font-weight:900;line-height:1;margin:0}
+header p{margin:8px 0 0;line-height:1.5;max-width:30em}
+button{font:inherit;font-weight:900;color:inherit;cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--m);outline-offset:3px}
+#play{flex:none;border:0;border-radius:6px;background:var(--k);color:var(--g);font-size:19px;padding:18px 26px;min-width:124px}
+#roll{display:block;width:100%;height:clamp(290px,46vh,500px)}
+#now{display:flex;justify-content:space-between;gap:12px;font-weight:900;padding-block:10px 0;font-variant-numeric:tabular-nums}
+#now{max-width:none}
+#lev{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 32px;padding-block:18px 8px}
+label{display:block;font-weight:900;font-size:18px;line-height:1.35}
+label small{display:block;font-size:14px;font-weight:500;min-height:2.7em}
+label output{float:right;font-size:14px;font-weight:500;line-height:1.7}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--k);touch-action:pan-y;display:block}
+label.man input{accent-color:var(--m)}label.man output{color:#9c004f;font-weight:900}
+#sub{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 32px;align-items:end;padding-bottom:28px}#sub label{font-size:16px}
+#sub button,.go{border:2px solid var(--k);border-radius:6px;background:none;padding:8px 14px}
+#sub button[aria-pressed=true]{background:var(--k);color:var(--g)}#sub button:disabled{opacity:.45;cursor:default}
+.dark{background:var(--k);color:var(--w);padding-block:clamp(28px,4vw,48px)}
+h2{font-size:clamp(23px,3vw,31px);font-weight:900;line-height:1.35;margin:0 auto 10px}
+ol{list-style:none;padding:0;margin:0 auto 26px;display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
+li button{display:grid;grid-template-columns:3.2em 1fr;gap:10px;width:100%;text-align:start;border:0;border-top:1px solid #ffffff55;background:none;padding:12px 0}
+li span{font-weight:500}li b{color:var(--g)}li.on button{background:var(--g);color:var(--k);padding-inline:10px}li.on b{color:inherit}
+.dark p{max-width:1160px}.dark p span{display:block;max-width:44em}
+audio{width:100%;display:block}
+@media(max-width:760px){#lev,#sub{grid-template-columns:1fr 1fr;gap:14px 20px}ol{grid-template-columns:1fr}label small{font-size:13px}#play{padding:16px 14px;min-width:96px}}
+</style></head><body>
+<header class="p"><div><h1>Texis</h1><p>ギリシャ語で「溶けること」。制約の強さで型が固まったり溶けたりする、3分のアシッドです。</p></div><button id="play">鳴らす</button></header>
+<canvas id="roll" role="img" aria-label="1行が1小節の図。下がいまの小節で、同じ型が続くと縦に模様がそろう"></canvas>
+<div class="p">
+<div id="now"><span id="where"></span><span id="time"></span></div>
+<div id="lev"></div>
+<div id="sub"></div>
+</div>
+<div class="dark p">
+<h2>場面</h2><ol id="secs"></ol>
+<h2>図とレバーの見かた</h2>
+<p><span>1行が1小節、横が16の刻み、行の中の高さが音の高さです。黒は音階に乗った音、赤紫は音階から外れた音、白は前の小節から変わった音です。型がくり返されるあいだは、縦に模様がそろいます。</span></p>
+<p><span>どの音も、メタタクシスの中心の式から一つずつ引いています。レバーが決めるのは制約の強さだけです。0にすると、その制約は音を選びません。レバーは曲に合わせて動き、触れたものだけがあなたの操作に替わります。</span></p>
+<p><span>音が出ないときは、消音モードを切ってください。ベースと太鼓は、このページの中でその場で合成しています。</span></p>
+<h2>録音で聴く</h2><audio id="rec" controls></audio>
+</div>
+<script src="engine.js"></script>
+<script>{
+const $=i=>document.getElementById(i),C=Texis,TOTAL=C.STEPS,CH=2048,SPB=60/C.BPM/4,SEED=303;
+let ctx=null,out,work=null,local=null,playing=false,ep=0,nextT=0,pend=0,srcs=[],q=[],cur=0,manual={},seed=SEED,ended=false,mute={bass:false,drums:false};
+const cells=new Map();let shown=52*16-1;
+// 鳴らす前の図：初版の曲から引いておく
+const preview=(to)=>{cells.clear();const e=new C.Engine(8000,seed);e.manual=manual;for(let n=0;n<=to;n++){const s=e.song.step(n,e.levers(n));if(n>to-20*16)cells.set(n,{x:s.x,on:s.on,a:s.a,s:s.s,off:s.off,same:s.same})}shown=to};
+const post=m=>{if(work)work.postMessage(m);else if(local)local(m)};
+function onChunk(d){pend--;if(d.ep!==ep||!playing)return feed();
+  const sr=ctx.sampleRate,b=ctx.createBuffer(2,d.L.length,sr);b.copyToChannel(d.L,0);b.copyToChannel(d.R,1);
+  if(nextT<ctx.currentTime+.01)nextT=ctx.currentTime+.05;
+  const s=ctx.createBufferSource();s.buffer=b;s.connect(out);s.start(nextT);srcs.push(s);s.onended=()=>{srcs=srcs.filter(x=>x!==s);feed()};
+  for(const l of d.log)q.push({at:nextT+l.t/sr,l});q.push({at:nextT,now:d.now});
+  nextT+=d.L.length/sr;if(d.end)ended=true;feed()}
+function feed(){if(!playing)return;if(ended){if(!srcs.length)stop(true);return}
+  const lead=document.hidden?1.5:.22;let have=nextT-ctx.currentTime+pend*CH/ctx.sampleRate;
+  while(have<lead&&pend<60){pend++;post({need:CH});have+=CH/ctx.sampleRate}}
+const sync=()=>{if(ctx)post({set:{manual:{...manual},mute:{...mute}}})};
+function boot(){ctx=new(window.AudioContext||window.webkitAudioContext)();out=ctx.createGain();out.gain.value=.85;out.connect(ctx.destination);
+  const init={init:{sr:ctx.sampleRate,seed}};
+  const useLocal=()=>{work=null;pend=0;const e=new C.Engine(ctx.sampleRate,seed);let my=0;local=d=>{if(d.set)Object.assign(e,d.set);if(d.seek!==undefined){if(d.seed)e.seed=d.seed;e.reset();e.seek(d.seek);my=d.ep}
+    if(d.need){const m=my;setTimeout(()=>{const L=new Float32Array(d.need),R=new Float32Array(d.need),log=e.render(L,R,d.need);onChunk({L,R,log,now:e.now,end:e.end&&e.tail>e.sr*3,ep:m})},0)}};sync();if(playing)go(cur)};
+  try{work=new Worker('engine.js');work.onmessage=e=>onChunk(e.data);work.onerror=useLocal;work.postMessage(init)}catch(_){useLocal()}sync()}
+const hush=()=>{for(const s of srcs){s.onended=null;try{s.stop()}catch(_){}}srcs=[];q=[]};
+function go(step){cur=step;ended=false;preview(Math.max(0,step-1));if(!step)cells.clear();if(!ctx)return;ep++;hush();nextT=ctx.currentTime+.06;post({seek:step,seed,ep});feed()}
+function start(){$('rec').pause();if(!ctx)boot();ctx.resume();playing=true;$('play').textContent='止める';go(cur>=TOTAL-1?0:cur)}
+function stop(fin){playing=false;$('play').textContent='鳴らす';ep++;hush();if(fin)cur=0;show()}
+$('play').onclick=()=>playing?stop():start();$('rec').onplay=()=>playing&&stop();document.addEventListener('visibilitychange',feed);
+// レバー
+const V=[['scale','音階','ゆるめると、音階のすき間へ漂う'],['beat','拍','ゆるめると、鳴る位置が散らばる'],['loop','くり返し','ゆるめると、型を忘れて引き直す'],['home','中心の音','強めると、低い一音に集まる'],['cut','カットオフ',''],['res','レゾナンス','']];
+const html=([k,n,d])=>`<label id="l-${k}">${n}<output></output>${d?`<small>${d}</small>`:''}<input type="range" min="0" max="100" aria-label="${n}"></label>`;
+$('lev').innerHTML=V.slice(0,4).map(html).join('');
+$('sub').innerHTML=V.slice(4).map(html).join('')+'<button id="dr" aria-pressed="false">太鼓を消す</button><button id="auto" disabled>レバーを戻す</button>';
+function lever(k,v){const l=$('l-'+k),m=manual[k]!==undefined,i=l.querySelector('input'),t=Math.round(v*100);if(!m&&+i.value!==t)i.value=t;const o=t+(m?' 手動':' 自動'),e=l.querySelector('output');if(e.textContent!==o)e.textContent=o;l.classList.toggle('man',m)}
+for(const[k]of V)$('l-'+k).querySelector('input').oninput=e=>{manual[k]=e.target.value/100;lever(k,manual[k]);$('auto').disabled=false;sync()};
+const base=new C.Line(SEED),levers=n=>{const a=n||C.auto(base,Math.min(TOTAL-1,cur));for(const[k]of V)lever(k,manual[k]!==undefined?manual[k]:a[k])};
+$('auto').onclick=()=>{manual={};$('auto').disabled=true;sync();levers()};
+$('dr').onclick=e=>{mute.drums=!mute.drums;e.target.setAttribute('aria-pressed',mute.drums);sync()};
+// 場面
+const about=['低い音だけが、同じ型で鳴り続ける','ほかの音が一つずつ入ってくる','型を忘れ、毎小節ちがう音が混じる','太鼓が抜け、音が音階のすき間へ漂う','漂った音が、ずらした音階に吸いつく','鳴る位置まで散らばる','はじめの一音に集まって終わる'];
+const tm=s=>{s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+$('secs').innerHTML=C.SECTIONS.map((s,i)=>`<li id="s${i}"><button data-b="${s.from}"><b>${tm(s.from*16*SPB)}</b><span><strong>${s.name}</strong><br>${about[i]}</span></button></li>`).join('');
+$('secs').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.b*16;if(playing)go(cur);else start()};
+function show(){const s=C.secAt(cur>>4);$('where').textContent=s.name;$('time').textContent=tm(cur*SPB)+' / '+tm(TOTAL*SPB);C.SECTIONS.forEach((x,i)=>$('s'+i).classList.toggle('on',playing&&x===s));if(!playing)levers()}
+// 図
+const cv=$('roll'),g=cv.getContext('2d');
+function draw(){const w=cv.clientWidth,h=cv.clientHeight,r=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
+  g.setTransform(r,0,0,r,0,0);g.fillStyle='#b9f227';g.fillRect(0,0,w,h);
+  const rows=Math.round(h/48),rh=h/rows,cw=w/16,bar=shown>>4;
+  g.fillStyle='#a6dd18';for(let i=0;i<16;i+=8)g.fillRect((i+4)*cw,0,4*cw,h);
+  if(playing){g.fillStyle='#d9ff7a';g.fillRect(0,h-rh,w,rh)}
+  const top=bar-rows+1,T=Math.max(6,rh*.15);
+  for(let b=Math.max(0,top);b<=bar;b++)for(let i=0;i<16;i++){const n=b*16+i,e=cells.get(n);if(!e||!e.on||n>shown)continue;
+    const y=(b-top)*rh+(rh-T-6)*(1-(e.x+2)/21)+3,t=T*(e.a?1.5:1);
+    g.fillStyle=e.off>=.25?'#d6006c':e.same?'#10140a':'#fff';g.fillRect(i*cw+1,y-(t-T)/2,cw*(e.s?1:.62)-1,t)}}
+function frame(){if(playing){const t=ctx.currentTime-(ctx.outputLatency||0);let ch=false,n=null;q=q.filter(e=>{if(e.at>t)return true;if(e.now)n=e.now;else{cur=shown=e.l.step;cells.set(cur,e.l);cells.delete(cur-400);ch=true}return false});if(n)levers(n);if(ch){show();draw()}feed()}requestAnimationFrame(frame)}
+new ResizeObserver(draw).observe(cv);preview(shown);show();draw();frame();
+fetch('texis.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>{$('rec').src=URL.createObjectURL(new Blob([b],{type:'audio/mpeg'}))}).catch(()=>{$('rec').replaceWith('録音を読み込めませんでした。上の「鳴らす」は使えます。')});
+window.claude?.hot?.snapshot?.(()=>({cur,manual}));
+window.claude?.hot?.ready?.(d=>{if(!d)return;manual=d.manual||{};cur=d.cur||0;$('auto').disabled=!Object.keys(manual).length;for(const k in manual)$('l-'+k).querySelector('input').value=manual[k]*100;show()});
+}</script></body></html>
