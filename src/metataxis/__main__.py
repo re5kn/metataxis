@@ -1,0 +1,92 @@
+"""python -m metataxis check          六つの手法と GENDY3 の数値を表示する
+python -m metataxis melt [out]     溶ける音階の音と、描画用のデータを書き出す"""
+import json
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from . import gendy, melt, methods, synth
+from .law import fit
+
+
+def check():
+    print("1 密度：平均5音。区切りを細かくしたときの、ポアソン分布との差の上限 5²/n")
+    for n in (10, 100, 1000):
+        print(f"   区切り {n:4d}  強さ {methods.density_strength(5, n):.3f}  差 ≤ {min(1, 25 / n):.3f}")
+
+    a = 3.88
+    v = np.linspace(-40, 40, 8001)
+    law = methods.speed_law(v, a)
+    print(f"2 速さ：a={a}  強さ {1 / a ** 2:.4f}  2乗平均 {law.means[0]:.4f}（a²/2 = {a * a / 2:.4f}）")
+
+    p = (methods.ANALOGIQUE_A / methods.ANALOGIQUE_A.sum(0)).T
+    x = methods.paths(8, 3)
+    phi = methods.pair_features(x, 8)
+    chain = methods.stationary(p)[x[:, 0]] * p[x[:, 0], x[:, 1]] * p[x[:, 1], x[:, 2]]
+    got = fit(phi, chain @ phi, tol=1e-9)
+    print(f"3 『類似A』：組の割合だけから求めた式と、マルコフ連鎖との最大差 {np.abs(got.p - chain).max():.1e}")
+
+    print("4 『決闘』：X の手の割合（56分の）")
+    for s in (0, 1, 10, 100, 1000):
+        px, py = methods.equilibrium(methods.DUEL, s)
+        print(f"   強さ {s:4d}  {np.array2string(px * 56, precision=1, floatmode='fixed')}  均衡からの隔たり {methods.regret(methods.DUEL, px, py):.4f}")
+    print(f"   原著の最適 {(methods.DUEL_X * 56).round().astype(int)}")
+
+    pts = np.arange(12)
+    for s in (0, 2, 8, np.inf):
+        q = methods.allowed_law(pts, methods.major_scale(), s)
+        print(f"5 長音階：強さ {s:>4}  音階の外に出る確率 {q.means[0]:.4f}  自由 {q.freedom:.3f}")
+    for s in (0, 2, 8, np.inf):
+        print(f"6 立方体の回転：強さ {s:>4}  一歩ごとに規則に従う確率 {1 / (1 + 23 * np.exp(-s)):.4f}")
+
+    print("7 『GENDY3』：歩幅の壁と、一歩の自由、折れ点の高さの偏り（1 なら一様）")
+    xi, q = gendy.noise(1., 8)
+    for w in (0, 1, 2, 4, 8):
+        rate = gendy.freedom_rate(w, xi, q)
+        h = gendy.stationary_height(40, w, xi, q).sum(0) * 40 if w else None
+        print(f"   壁 ±{w}  自由 {abs(rate):.3f}" + (f"  端 {h[0]:.2f}  中央 {h[20]:.2f}" if w else "  歩幅が動かない"))
+
+
+CLIPS = [1, 6, 14, 24, 36, None]       # 外れの平均（セント）。None は制約なし
+
+
+def make(out):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    ens = melt.Ensemble()
+    data = {"crossover": melt.crossover(), "turning": ens.turning_point(), "scale": melt.SCALE.tolist()}
+    names, scores, lengths = [], [], []
+    for name, energy in (("alone", melt.alone), ("shared", melt.shared)):
+        score = melt.melting_score(energy)
+        data[name] = [[round(float(t), 3), round(float(p), 3)] for t, p, _ in score]
+        names.append(f"melt-{name}")
+        scores.append(score)
+        lengths.append(melt.SECONDS)
+    data["clips"] = []
+    for i, c in enumerate(CLIPS):
+        s = 0. if c is None else melt.strength_for(c)
+        score = melt.still_score(s, 7, seed=33)
+        dev = float(100 * melt.deviation(score[:, 1]).mean())
+        data["clips"].append({"strength": round(s, 3),
+                              "expected": round(melt.cents(s), 1), "heard": round(dev, 1)})
+        names.append(f"clip-{i}")
+        scores.append(score)
+        lengths.append(7)
+    with ProcessPoolExecutor() as pool:
+        sounds = list(pool.map(synth.render, scores, lengths))
+    for name, x in zip(names, synth.level(sounds)):
+        synth.save(out / f"{name}.wav", x)
+    (out / "melt.json").write_text(json.dumps(data, ensure_ascii=False))
+    print(json.dumps({k: data[k] for k in ("crossover", "turning", "clips")}, ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if args[:1] == ["check"]:
+        check()
+    elif args[:1] == ["melt"]:
+        make(args[1] if len(args) > 1 else "out")
+    else:
+        print(__doc__)
