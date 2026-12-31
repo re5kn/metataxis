@@ -1,7 +1,8 @@
 """python -m metataxis check          六つの手法と GENDY3 の数値を表示する
 python -m metataxis melt [out]     溶ける音階の音と、描画用のデータを書き出す
 python -m metataxis passage [out]  音階から別の音階へ移る四つの道の音とデータを書き出す
-python -m metataxis grains [out]   粒の結びつきの聞き比べ（12問）の音とデータを書き出す"""
+python -m metataxis grains [out]   粒の結びつきの聞き比べ（12問）の音とデータを書き出す
+python -m metataxis scenes [out]   場面の並べ方だけが違う六つの曲とデータを書き出す"""
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -9,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import gendy, grains, melt, methods, passage, synth
+from . import gendy, grains, melt, methods, passage, scenes, synth
 from .law import fit
 
 
@@ -138,6 +139,25 @@ def make_grains(out):
     print(data["links"], data["strengths"])
 
 
+def make_scenes(out):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    sounds = scenes.palette()
+    orders = [scenes.arrange(s, np.random.default_rng([1960, i])) for i, s in enumerate(scenes.STRENGTHS)]
+    pieces = [np.stack([x, x]) for x in (scenes.render(o, sounds) for o in orders)]
+    for i, x in enumerate(synth.level(pieces)):
+        synth.save(out / f"scenes-{i}.wav", x)
+    values = [scenes.spread(s) for s in scenes.STRENGTHS]
+    score = scenes.best_score(values, np.random.default_rng(0))
+    data = {"strengths": scenes.STRENGTHS, "orders": [o.tolist() for o in orders],
+            "breaks": [scenes.breaks(o) for o in orders],
+            "expected": [round(float(v.mean()), 1) for v in values],
+            "spread": [round(float(v.std()), 1) for v in values],
+            "best": [round(float(score.mean()), 1), round(float((score >= 13).mean()), 2)]}
+    (out / "scenes.json").write_text(json.dumps(data))
+    print(json.dumps(data))
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args[:1] == ["check"]:
@@ -148,5 +168,7 @@ if __name__ == "__main__":
         make_passages(args[1] if len(args) > 1 else "out")
     elif args[:1] == ["grains"]:
         make_grains(args[1] if len(args) > 1 else "out")
+    elif args[:1] == ["scenes"]:
+        make_scenes(args[1] if len(args) > 1 else "out")
     else:
         print(__doc__)
