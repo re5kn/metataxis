@@ -19,8 +19,9 @@ x は音の並び方、φ は制約が量るもの、λ は制約の強さ、μ 
 | 3 変容 | [音階から別の音階へ移る道](docs/passages.md) | 両端だけを決めた道は、すぐ溶け、最後に急に固まる。1人の聞き比べでは、ほかの道より自然とは聞こえず、三つ目の賭けはこの設定では外れ。『ボレロ』の緊張はこれから |
 | 4 階層 | [粒の結びつき](docs/grains.md) | 粒はまったく同じで、並べ方だけが違う雲ができた。1人の聞き比べでは12問中10問正解で、違いは聞き分けられた |
 | 4 階層 | [場面の並べ方](docs/scenes.md) | 1人の聞き比べでは15組中10組で、強さの順に並べられず、五つ目の賭けはこの設定では外れ |
+| 5 戦略 | [指揮者のいない合奏](docs/ensemble.md) | 強さを変えず、聞く範囲を広げるだけで、46人の拍がそろう |
 
-戦略と統合の二段は、まだ着手していません。
+最後の統合の段は、まだ着手していません。
 
 ## 動かし方
 
@@ -31,6 +32,7 @@ python -m metataxis melt out     # 第2段の音（WAV）を out/ に書き出�
 python -m metataxis passage out  # 第3段の音を out/ に書き出す
 python -m metataxis grains out   # 第4段の音（粒）を out/ に書き出す
 python -m metataxis scenes out   # 第4段の音（場面）を out/ に書き出す
+python -m metataxis ensemble out # 第5段の音を out/ に書き出す
 pytest
 ```
 
@@ -44,4 +46,5 @@ pytest
 - `passage.py`：音階から別の音階へ移る道
 - `grains.py`：粒の結びつき
 - `scenes.py`：場面の並べ方
+- `ensemble.py`：指揮者のいない合奏
 - `synth.py`：音の列を WAV にする

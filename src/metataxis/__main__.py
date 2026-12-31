@@ -2,7 +2,8 @@
 python -m metataxis melt [out]     溶ける音階の音と、描画用のデータを書き出す
 python -m metataxis passage [out]  音階から別の音階へ移る四つの道の音とデータを書き出す
 python -m metataxis grains [out]   粒の結びつきの聞き比べ（12問）の音とデータを書き出す
-python -m metataxis scenes [out]   場面の並べ方だけが違う六つの曲とデータを書き出す"""
+python -m metataxis scenes [out]   場面の並べ方だけが違う六つの曲とデータを書き出す
+python -m metataxis ensemble [out] 指揮者のいない合奏の音とデータを書き出す"""
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import gendy, grains, melt, methods, passage, scenes, synth
+from . import ensemble, gendy, grains, melt, methods, passage, scenes, synth
 from .law import fit
 
 
@@ -158,6 +159,23 @@ def make_scenes(out):
     print(json.dumps(data))
 
 
+def make_ensemble(out):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    data, sounds = {}, []
+    for name, plan in (("widening", ensemble.WIDENING), ("neighbours", ensemble.NEIGHBOURS)):
+        x = ensemble.play(ensemble.timeline(plan), np.random.default_rng(46))[:, 0]
+        at, who = ensemble.taps(x)
+        sounds.append(ensemble.render(at, who, sum(s for _, s in plan)))
+        data[name] = {"plan": plan, "taps": [[round(float(t), 3), int(i)] for t, i in zip(at, who)],
+                      "together": ensemble.together(x)[::25].round(3).tolist()}
+    for name, x in zip(data, synth.level(sounds)):
+        synth.save(out / f"ensemble-{name}.wav", x)
+    (out / "ensemble.json").write_text(json.dumps(data))
+    for name, d in data.items():
+        print(name, len(d["taps"]), d["together"][::8])
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args[:1] == ["check"]:
@@ -170,5 +188,7 @@ if __name__ == "__main__":
         make_grains(args[1] if len(args) > 1 else "out")
     elif args[:1] == ["scenes"]:
         make_scenes(args[1] if len(args) > 1 else "out")
+    elif args[:1] == ["ensemble"]:
+        make_ensemble(args[1] if len(args) > 1 else "out")
     else:
         print(__doc__)
