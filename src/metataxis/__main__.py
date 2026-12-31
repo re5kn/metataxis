@@ -1,6 +1,7 @@
 """python -m metataxis check          六つの手法と GENDY3 の数値を表示する
 python -m metataxis melt [out]     溶ける音階の音と、描画用のデータを書き出す
-python -m metataxis passage [out]  音階から別の音階へ移る四つの道の音とデータを書き出す"""
+python -m metataxis passage [out]  音階から別の音階へ移る四つの道の音とデータを書き出す
+python -m metataxis grains [out]   粒の結びつきの聞き比べ（12問）の音とデータを書き出す"""
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -8,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import gendy, melt, methods, passage, synth
+from . import gendy, grains, melt, methods, passage, synth
 from .law import fit
 
 
@@ -104,6 +105,39 @@ def make_passages(out):
     (out / "passage.json").write_text(json.dumps(data))
 
 
+MEMORIES = [.025, .05, .2]             # 結びつきが続く時間（秒）。粒の階の目安 1/20 秒の前後
+
+
+def quiz_round(args):
+    """同じ粒と時刻でつくった三つの雲。最初の一つだけに結びつきがある。"""
+    number, strength = args
+    rng = np.random.default_rng([1959, number])
+    at, pitch = grains.bag(rng)
+    phases = {p: rng.uniform(0, 2 * np.pi) for p in pitch}
+    orders = [grains.arrange(pitch, s, rng) for s in (strength, 0, 0)]
+    return at, orders, [grains.render(at, o, phases) for o in orders]
+
+
+def make_grains(out):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    strengths = [grains.strength_for_memory(m) for m in MEMORIES]
+    rounds = [(4 * k + i, s) for k, s in enumerate(strengths) for i in range(4)]
+    with ProcessPoolExecutor() as pool:
+        made = list(pool.map(quiz_round, rounds))
+    sounds = synth.level([np.stack([x, x]) for _, _, xs in made for x in xs])
+    for i, x in enumerate(sounds):
+        synth.save(out / f"grain-{i // 3}-{i % 3}.wav", x)
+    at, plain = made[0][0], made[0][1][1]
+    maps = [("0", at, plain)] + [(str(m), made[4 * k][0], made[4 * k][1][0]) for k, m in enumerate(MEMORIES)]
+    data = {"rounds": [m for m in MEMORIES for _ in range(4)],
+            "links": [[m, *grains.link(s)] for m, s in zip(MEMORIES, strengths)],
+            "strengths": strengths,
+            "maps": {k: [[round(float(t), 3), round(float(p), 2)] for t, p in zip(a, o)] for k, a, o in maps}}
+    (out / "grains.json").write_text(json.dumps(data))
+    print(data["links"], data["strengths"])
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args[:1] == ["check"]:
@@ -112,5 +146,7 @@ if __name__ == "__main__":
         make(args[1] if len(args) > 1 else "out")
     elif args[:1] == ["passage"]:
         make_passages(args[1] if len(args) > 1 else "out")
+    elif args[:1] == ["grains"]:
+        make_grains(args[1] if len(args) > 1 else "out")
     else:
         print(__doc__)
