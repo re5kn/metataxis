@@ -41,7 +41,7 @@
 ## 使い方
 
 ```
-node --test web/texis/                     # 試験
+node --test web/texis/engine.test.js                     # 試験
 node web/texis/bounce.js texis.wav         # 録音を書き出す
 python -m http.server -d web/texis         # ページを開く
 ```

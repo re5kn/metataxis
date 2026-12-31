@@ -1,4 +1,4 @@
-// node --test web/texis/
+// node --test web/texis/engine.test.js
 const test=require('node:test'),assert=require('node:assert'),T=require('./engine.js');
 const all=v=>({scale:v,beat:v,loop:v,home:v});
 const sum=p=>p.reduce((a,b)=>a+b);
